@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>One Love, Every Language</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@300;400;500&family=Noto+Sans+Arabic:wght@500;700&family=Noto+Sans+Bengali:wght@500;700&family=Noto+Sans+Devanagari:wght@500;700&family=Noto+Sans+JP:wght@500;700&family=Noto+Sans+KR:wght@500;700&family=Noto+Sans+SC:wght@500;700&family=Noto+Sans:wght@500;700&display=swap" rel="stylesheet" />
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #070503;
+    color: #f6dfb3;
+    font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+    user-select: none;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(56, 36, 18, 0.42) 0%, rgba(16, 10, 6, 0.92) 56%, #050302 100%);
+  }
+
+  .stage-wrap {
+    position: relative;
+    height: 100vh;
+    height: 100dvh;
+    width: min(100vw, calc(100vh * 9 / 16));
+    width: min(100vw, calc(100dvh * 9 / 16));
+    aspect-ratio: 9 / 16;
+    overflow: hidden;
+    background: #0c0805;
+    box-shadow: 0 28px 110px rgba(0, 0, 0, 0.85), 0 0 1px rgba(245, 200, 120, 0.14);
+  }
+
+  canvas#scene {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: manipulation;
+  }
+
+  /* Subtle auto-hiding controls (zero watermark, zero logo) */
+  .controls {
+    position: absolute;
+    top: 2.0%;
+    right: 3.0%;
+    display: flex;
+    gap: 7px;
+    z-index: 30;
+    opacity: 0.62;
+    transition: opacity 0.6s ease;
+  }
+
+  .controls.quiet {
+    opacity: 0.14;
+  }
+
+  .controls:hover,
+  .controls:focus-within {
+    opacity: 0.96;
+  }
+
+  .ctrl-btn {
+    height: 28px;
+    min-width: 28px;
+    padding: 0 9px;
+    border: 1px solid rgba(245, 207, 134, 0.24);
+    border-radius: 999px;
+    background: rgba(10, 7, 4, 0.76);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: rgba(252, 226, 174, 0.92);
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 9.5px;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+  }
+
+  .ctrl-btn:hover {
+    background: rgba(42, 28, 15, 0.78);
+    border-color: rgba(255, 219, 148, 0.62);
+    transform: translateY(-1px);
+  }
+
+  .ctrl-btn.recording {
+    border-color: rgba(255, 128, 108, 0.75);
+    color: #ffd5cc;
+    box-shadow: 0 0 14px rgba(255, 110, 90, 0.35);
+  }
+
+  .dot-rec {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ff7e6b;
+    animation: pulseRec 1.1s infinite ease-in-out;
+  }
+
+  @keyframes pulseRec {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.35; transform: scale(0.8); }
+  }
+
+  body.is-recording .controls {
+    opacity: 0 !important;
+    pointer-events: none;
+  }
+
+  .toast {
+    position: absolute;
+    bottom: 2.2%;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(18, 12, 7, 0.84);
+    border: 1px solid rgba(246, 206, 130, 0.35);
+    color: #f8e2b8;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    z-index: 40;
+    white-space: nowrap;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Subtle romantic film progress hairline */
+  .progress-line {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 1px;
+    width: 0%;
+    background: linear-gradient(90deg, rgba(210, 154, 72, 0.0), rgba(235, 192, 112, 0.36), rgba(255, 218, 148, 0.48));
+    z-index: 20;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+  <div class="stage-wrap" id="stage">
+    <canvas id="scene" width="1080" height="1920"></canvas>
+    <div class="progress-line" id="progressLine"></div>
+    <div class="controls" id="controls">
+      <button class="ctrl-btn" id="btnSound" title="Toggle music">♫ sound on</button>
+      <button class="ctrl-btn" id="btnReplay" title="Replay animation">↺</button>
+      <button class="ctrl-btn" id="btnSave" title="Record vertical video">↓ video</button>
+    </div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+<script>
+(() => {
+  "use strict";
+
+  const CW = 1080;
+  const CH = 1920;
+
+  // 60 verified languages & scripts of "I love you"
+  const PHRASES = ["I love you", "मैं तुमसे प्यार करता हूँ", "আমি তোমায় ভালোবাসি", "Te amo", "Je t'aime", "Ti amo", "Ich liebe dich", "Eu te amo", "愛してる", "사랑해", "我爱你", "أحبك", "Я тебя люблю", "Σ' αγαπώ", "אני אוהב אותך", "Seni seviyorum", "دوستت دارم", "میں تم سے محبت کرتا ہوں", "நான் உன்னை காதலிக்கிறேன்", "నేను నిన్ను ప్రేమిస్తున్నాను", "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു", "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ", "હું તને પ્રેમ કરું છું", "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ", "मी तुझ्यावर प्रेम करतो", "म तिमीलाई माया गर्छु", "මම ඔයාට ආදරෙයි", "ฉันรักคุณ", "Anh yêu em", "Aku cinta kamu", "Saya cinta padamu", "Mahal kita", "Nakupenda", "Kocham cię", "Ik hou van jou", "Jag älskar dig", "Jeg elsker deg", "Jeg elsker dig", "Minä rakastan sinua", "Ég elska þig", "Miluji tě", "Ľúbim ťa", "Szeretlek", "Te iubesc", "Обичам те", "Волим те", "Я тебе кохаю", "Volim te", "მიყვარხარ", "Ես քեզ սիրում եմ", "እወድሻለሁ", "မင်းကိုချစ်တယ်", "បងស្រឡាញ់អូន", "ຂ້ອຍຮັກເຈົ້າ", "Rwy'n dy garu di", "Tá grá agam duit", "Maite zaitut", "T'estimo", "Aloha au iā ʻoe", "Ngiyakuthanda"];
+  const LANG_PAIRS = [{"lang": "English", "text": "I love you"}, {"lang": "Hindi", "text": "मैं तुमसे प्यार करता हूँ"}, {"lang": "Bengali", "text": "আমি তোমায় ভালোবাসি"}, {"lang": "Spanish", "text": "Te amo"}, {"lang": "French", "text": "Je t'aime"}, {"lang": "Italian", "text": "Ti amo"}, {"lang": "German", "text": "Ich liebe dich"}, {"lang": "Portuguese", "text": "Eu te amo"}, {"lang": "Japanese", "text": "愛してる"}, {"lang": "Korean", "text": "사랑해"}, {"lang": "Chinese", "text": "我爱你"}, {"lang": "Arabic", "text": "أحبك"}, {"lang": "Russian", "text": "Я тебя люблю"}, {"lang": "Greek", "text": "Σ' αγαπώ"}, {"lang": "Hebrew", "text": "אני אוהב אותך"}, {"lang": "Turkish", "text": "Seni seviyorum"}, {"lang": "Persian", "text": "دوستت دارم"}, {"lang": "Urdu", "text": "میں تم سے محبت کرتا ہوں"}, {"lang": "Tamil", "text": "நான் உன்னை காதலிக்கிறேன்"}, {"lang": "Telugu", "text": "నేను నిన్ను ప్రేమిస్తున్నాను"}, {"lang": "Malayalam", "text": "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു"}, {"lang": "Kannada", "text": "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ"}, {"lang": "Gujarati", "text": "હું તને પ્રેમ કરું છું"}, {"lang": "Punjabi", "text": "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ"}, {"lang": "Marathi", "text": "मी तुझ्यावर प्रेम करतो"}, {"lang": "Nepali", "text": "म तिमीलाई माया गर्छु"}, {"lang": "Sinhala", "text": "මම ඔයාට ආදරෙයි"}, {"lang": "Thai", "text": "ฉันรักคุณ"}, {"lang": "Vietnamese", "text": "Anh yêu em"}, {"lang": "Indonesian", "text": "Aku cinta kamu"}, {"lang": "Malay", "text": "Saya cinta padamu"}, {"lang": "Tagalog", "text": "Mahal kita"}, {"lang": "Swahili", "text": "Nakupenda"}, {"lang": "Polish", "text": "Kocham cię"}, {"lang": "Dutch", "text": "Ik hou van jou"}, {"lang": "Swedish", "text": "Jag älskar dig"}, {"lang": "Norwegian", "text": "Jeg elsker deg"}, {"lang": "Danish", "text": "Jeg elsker dig"}, {"lang": "Finnish", "text": "Minä rakastan sinua"}, {"lang": "Icelandic", "text": "Ég elska þig"}, {"lang": "Czech", "text": "Miluji tě"}, {"lang": "Slovak", "text": "Ľúbim ťa"}, {"lang": "Hungarian", "text": "Szeretlek"}, {"lang": "Romanian", "text": "Te iubesc"}, {"lang": "Bulgarian", "text": "Обичам те"}, {"lang": "Serbian", "text": "Волим те"}, {"lang": "Ukrainian", "text": "Я тебе кохаю"}, {"lang": "Croatian", "text": "Volim te"}, {"lang": "Georgian", "text": "მიყვარხარ"}, {"lang": "Armenian", "text": "Ես քեզ սիրում եմ"}, {"lang": "Amharic", "text": "እወድሻለሁ"}, {"lang": "Burmese", "text": "မင်းကိုချစ်တယ်"}, {"lang": "Khmer", "text": "បងស្រឡាញ់អូន"}, {"lang": "Lao", "text": "ຂ້ອຍຮັກເຈົ້າ"}, {"lang": "Welsh", "text": "Rwy'n dy garu di"}, {"lang": "Irish", "text": "Tá grá agam duit"}, {"lang": "Basque", "text": "Maite zaitut"}, {"lang": "Catalan", "text": "T'estimo"}, {"lang": "Hawaiian", "text": "Aloha au iā ʻoe"}, {"lang": "Zulu", "text": "Ngiyakuthanda"}];
+
+  // Exact anatomical landmarks mapped from portrait_map.jpg (normalized 0..1)
+  const LANDMARKS = {
+    leftEye:     { x: 0.4236, y: 0.3932 },
+    rightEye:    { x: 0.6085, y: 0.3852 },
+    bindi:       { x: 0.4983, y: 0.3613 },
+    noseTip:     { x: 0.5019, y: 0.4612 },
+    smileCenter: { x: 0.5339, y: 0.5072 },
+    smileLeft:   { x: 0.4485, y: 0.4992 },
+    smileRight:  { x: 0.6299, y: 0.4912 },
+    chin:        { x: 0.5445, y: 0.5672 },
+    faceCenter:  { x: 0.5161, y: 0.4052 },
+  };
+
+  // Side coding lines exactly as requested
+  const CODE_LINES = [
+    { num: "01", text: "type('I love you')",                  start: 4.8,  dur: 1.55 },
+    { num: "02", text: "const words = inEveryLanguage(60)",   start: 6.7,  dur: 1.85 },
+    { num: "03", text: "camera.pullOut({ slowly: true })",    start: 10.6, dur: 1.85 },
+    { num: "04", text: "words.turnInto(herPhoto)",            start: 13.6, dur: 1.70 },
+    { num: "05", text: "touch(eyes, smile).glow()",           start: 18.8, dur: 1.65 },
+    { num: "06", text: "send(herLink)",                       start: 22.0, dur: 1.25 },
+  ];
+
+  // Embedded seamless masked portrait luminance/RGB map (13.6 KB JPEG)
+  const PORTRAIT_DATA_URI = "data:image/jpeg;base64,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";
+
+  // Timeline constants (seconds)
+  const TOTAL_INTRO_HOLD = 27.0;
+
+  const canvas = document.getElementById("scene");
+  const ctx = canvas.getContext("2d");
+  const progressLine = document.getElementById("progressLine");
+  const controls = document.getElementById("controls");
+  const btnSound = document.getElementById("btnSound");
+  const btnReplay = document.getElementById("btnReplay");
+  const btnSave = document.getElementById("btnSave");
+  const toastEl = document.getElementById("toast");
+
+  // Offscreen high-res canvases (built once for buttery 60fps)
+  const textRawCanvas = document.createElement("canvas");   // Pure crisp warm golden words (full screen)
+  textRawCanvas.width = CW;
+  textRawCanvas.height = CH;
+
+  const mosaicCanvas = document.createElement("canvas");    // Dual-density words masked strictly by portrait_map
+  mosaicCanvas.width = CW;
+  mosaicCanvas.height = CH;
+
+  const grainCanvas = document.createElement("canvas");     // Subtle cinematic film grain tile
+  grainCanvas.width = 256;
+  grainCanvas.height = 256;
+
+  // Typography font stack covering all 60 scripts gracefully
+  const MOSAIC_FONT_STACK = '"Noto Sans","Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Arabic","Noto Sans JP","Noto Sans KR","Noto Sans SC","Nirmala UI","Leelawadee UI","Yu Gothic","Malgun Gothic","Sylfaen","Ebrima","Segoe UI","Arial Unicode MS",sans-serif';
+  const SERIF_FONT = '"Cormorant Garamond", Georgia, "Times New Roman", serif';
+  const MONO_FONT = '"JetBrains Mono", Consolas, "Courier New", monospace';
+
+  // Build subtle static film grain tile
+  (function buildGrain() {
+    const gctx = grainCanvas.getContext("2d");
+    const img = gctx.createImageData(256, 256);
+    const d = img.data;
+    let seed = 1337;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < d.length; i += 4) {
+      const v = Math.floor(rand() * 255);
+      d[i] = Math.min(255, v + 12);
+      d[i + 1] = v;
+      d[i + 2] = Math.max(0, v - 16);
+      d[i + 3] = 16;
+    }
+    gctx.putImageData(img, 0, 0);
+  })();
+
+  // Seeded PRNG for deterministic, balanced word placement
+  function makeRng(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  // Deterministic shuffled cycle of all 60 phrases so every language appears generously
+  function makePhraseStream(seed) {
+    const rng = makeRng(seed);
+    let bag = [];
+    return () => {
+      if (bag.length === 0) {
+        bag = PHRASES.slice();
+        for (let i = bag.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          const tmp = bag[i];
+          bag[i] = bag[j];
+          bag[j] = tmp;
+        }
+      }
+      return bag.pop();
+    };
+  }
+
+  // Floating romantic golden dust motes & sparkles
+  const rngParticles = makeRng(2026);
+  const DUST = Array.from({ length: 110 }, () => ({
+    x: rngParticles() * CW,
+    y: rngParticles() * CH,
+    r: 0.9 + rngParticles() * 2.8,
+    vy: -8 - rngParticles() * 18,
+    vx: (rngParticles() - 0.5) * 9,
+    phase: rngParticles() * Math.PI * 2,
+    alpha: 0.14 + rngParticles() * 0.45,
+    hue: rngParticles() > 0.72 ? "warmRose" : "gold",
+  }));
+
+  // Random subtle word-shimmer flecks over the portrait in the finale
+  const SHIMMERS = Array.from({ length: 58 }, () => ({
+    x: (0.20 + rngParticles() * 0.65) * CW,
+    y: (0.16 + rngParticles() * 0.62) * CH,
+    w: 22 + rngParticles() * 44,
+    h: 5 + rngParticles() * 8,
+    phase: rngParticles() * Math.PI * 2,
+    speed: 1.4 + rngParticles() * 2.2,
+  }));
+
+  // Build both text-only raw canvas & portrait-masked dual-density mosaic canvas
+  function buildTypographyLayers(portraitImg) {
+    // 1. Paint offscreen portrait map boosted cleanly for glyph luminance masking
+    const mapC = document.createElement("canvas");
+    mapC.width = CW;
+    mapC.height = CH;
+    const mctx = mapC.getContext("2d");
+    mctx.fillStyle = "#000";
+    mctx.fillRect(0, 0, CW, CH);
+    mctx.drawImage(portraitImg, 0, 0, CW, CH);
+
+    // Subtle contrast-preserving lift so her bright skin sings while dark pupils/lashes stay crisp and expressive
+    const imgData = mctx.getImageData(0, 0, CW, CH);
+    const px = imgData.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i], g = px[i + 1], b = px[i + 2];
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      if (lum > 0.02) {
+        // Gentle S-curve keeping deep shadows (pupils/brows) velvety dark and skin luminous
+        const sGain = lum < 0.14 ? 0.95 : (lum < 0.32 ? 1.28 : (lum < 0.62 ? 1.40 : 1.26));
+        px[i]     = Math.min(255, Math.pow(r / 255, 0.92) * 255 * sGain);
+        px[i + 1] = Math.min(255, Math.pow(g / 255, 0.92) * 255 * sGain);
+        px[i + 2] = Math.min(255, Math.pow(b / 255, 0.92) * 255 * sGain);
+      }
+      px[i + 3] = 255;
+    }
+    mctx.putImageData(imgData, 0, 0);
+
+    // 2. Build Layer A: Readable full-screen 60-language poetic code canvas (textRawCanvas)
+    const rctx = textRawCanvas.getContext("2d");
+    rctx.clearRect(0, 0, CW, CH);
+    rctx.textBaseline = "middle";
+    rctx.textAlign = "left";
+    const rawStream = makePhraseStream(909);
+    const rawRng = makeRng(404);
+    const rawRowH = 19.5;
+    const rawFontSize = 13.5;
+    rctx.font = `600 ${rawFontSize}px ${MOSAIC_FONT_STACK}`;
+
+    for (let row = 0, y = 12; y < CH + rawRowH; row++, y += rawRowH) {
+      let x = -rawRng() * 90;
+      while (x < CW + 80) {
+        const p = rawStream();
+        const isBright = rawRng() > 0.62;
+        rctx.fillStyle = isBright
+          ? `rgba(255, 224, 160, ${(0.72 + rawRng() * 0.25).toFixed(2)})`
+          : `rgba(222, 174, 102, ${(0.42 + rawRng() * 0.34).toFixed(2)})`;
+        rctx.fillText(p, x, y);
+        const w = Math.max(26, rctx.measureText(p).width);
+        x += w + 10;
+        // subtle golden dot separator between phrases like living code
+        rctx.fillStyle = "rgba(255, 214, 130, 0.35)";
+        rctx.fillText("·", x - 7, y);
+      }
+    }
+
+    // 3. Build Layer B: Dual-density pure-text portrait mask (mosaicCanvas)
+    //    - Coarse outer density: ~9.8px words (visible hair/shoulders/ambient code)
+    //    - Ultra-fine inner face density: ~7.0px crisp packed words (jaw-dropping eyes, bindi, smile, nose!)
+    const denseOuter = document.createElement("canvas");
+    denseOuter.width = CW;
+    denseOuter.height = CH;
+    const octx = denseOuter.getContext("2d");
+    octx.textBaseline = "middle";
+    octx.textAlign = "left";
+    octx.font = `700 9.4px ${MOSAIC_FONT_STACK}`;
+    const oStream = makePhraseStream(101);
+    const oRng = makeRng(202);
+    for (let y = 5; y < CH + 12; y += 9.8) {
+      let x = -oRng() * 60;
+      while (x < CW + 40) {
+        const p = oStream();
+        octx.fillStyle = "#ffffff";
+        octx.fillText(p, x, y);
+        const w = Math.max(18, octx.measureText(p).width);
+        x += w + 3.2;
+      }
+    }
+
+    // Inner super-fine dense text layer for her face, eyes, lips, hand & hair crown
+    const denseInner = document.createElement("canvas");
+    denseInner.width = CW;
+    denseInner.height = CH;
+    const ictx = denseInner.getContext("2d");
+    ictx.textBaseline = "middle";
+    ictx.textAlign = "left";
+    ictx.font = `700 6.8px ${MOSAIC_FONT_STACK}`;
+    const iStream = makePhraseStream(303);
+    const iRng = makeRng(505);
+    const fx0 = Math.floor(CW * 0.16), fx1 = Math.ceil(CW * 0.86);
+    const fy0 = Math.floor(CH * 0.10), fy1 = Math.ceil(CH * 0.74);
+    for (let y = fy0; y < fy1; y += 6.7) {
+      let x = fx0 - iRng() * 40;
+      while (x < fx1 + 24) {
+        const p = iStream();
+        ictx.fillStyle = "#ffffff";
+        ictx.fillText(p, x, y);
+        const w = Math.max(13, ictx.measureText(p).width);
+        x += w + 2.0;
+      }
+    }
+
+    // Smooth radial blend between outer coarse words and inner fine words
+    const blendMask = document.createElement("canvas");
+    blendMask.width = CW;
+    blendMask.height = CH;
+    const bctx = blendMask.getContext("2d");
+    const faceGrad = bctx.createRadialGradient(
+      CW * LANDMARKS.faceCenter.x, CW * 0 + CH * 0.42, CW * 0.10,
+      CW * LANDMARKS.faceCenter.x, CH * 0.42, CW * 0.30
+    );
+    faceGrad.addColorStop(0, "rgba(255,255,255,1)");
+    faceGrad.addColorStop(0.62, "rgba(255,255,255,0.92)");
+    faceGrad.addColorStop(1, "rgba(255,255,255,0)");
+    bctx.fillStyle = faceGrad;
+    bctx.fillRect(0, 0, CW, CH);
+
+    // Combine pure white glyph alpha mask onto `mosaicCanvas`
+    const fctx = mosaicCanvas.getContext("2d");
+    fctx.clearRect(0, 0, CW, CH);
+
+    // Draw outer layer attenuated slightly where inner fine face layer sits
+    fctx.save();
+    fctx.drawImage(denseOuter, 0, 0);
+    fctx.globalCompositeOperation = "destination-out";
+    fctx.globalAlpha = 0.88;
+    fctx.drawImage(blendMask, 0, 0);
+    fctx.restore();
+
+    // Draw inner ultra-fine layer cleanly through blendMask
+    const innerClipped = document.createElement("canvas");
+    innerClipped.width = CW;
+    innerClipped.height = CH;
+    const icc = innerClipped.getContext("2d");
+    icc.drawImage(denseInner, 0, 0);
+    icc.globalCompositeOperation = "destination-in";
+    icc.drawImage(blendMask, 0, 0);
+    fctx.drawImage(innerClipped, 0, 0);
+
+    // NOW mask strictly THROUGH the pure text glyphs using `source-in`!
+    // Zero photo pixels can exist outside a real letter glyph!
+    fctx.save();
+    fctx.globalCompositeOperation = "source-in";
+    fctx.drawImage(mapC, 0, 0);
+    fctx.restore();
+
+    // Secondary crisp glow copy directly inside mosaicCanvas? Do a tiny warm bloom pass at draw time instead
+  }
+
+  // Smooth easing helpers
+  const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smoothstep = (e0, e1, x) => {
+    const t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  const easeInOutCubic = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const easeOutQuart = (t) => 1 - Math.pow(1 - t, 4);
+
+  // Subtle romantic Web Audio soundtrack (felt piano + warm sepia pad + algorithmic reverb)
+  let audioCtx = null;
+  let masterGain = null;
+  let soundEnabled = false;
+  let musicTimer = null;
+  let chordStep = 0;
+
+  // Fmaj7 -> Dm9 -> Bbmaj7 -> C6/9  (pure romantic cinematic nostalgia)
+  const CHORDS = [
+    { bass: 174.61, notes: [261.63, 329.63, 349.23, 440.00, 523.25, 659.25] }, // Fmaj7
+    { bass: 146.83, notes: [220.00, 261.63, 329.63, 349.23, 440.00, 523.25] }, // Dm9
+    { bass: 116.54, notes: [233.08, 293.66, 349.23, 440.00, 523.25, 587.33] }, // Bbmaj7
+    { bass: 130.81, notes: [196.00, 261.63, 329.63, 392.00, 440.00, 587.33] }, // C6/9
+  ];
+
+  function createReverb(actx) {
+    const rate = actx.sampleRate;
+    const len = rate * 2.8;
+    const buf = actx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
+      }
+    }
+    const conv = actx.createConvolver();
+    conv.buffer = buf;
+    return conv;
+  }
+
+  function playPianoNote(freq, startAt, dur, vol, dry, wet) {
+    if (!audioCtx || !soundEnabled) return;
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    const filter = audioCtx.createBiquadFilter();
+    const gain = audioCtx.createGain();
+
+    osc1.type = "triangle";
+    osc2.type = "sine";
+    osc1.frequency.setValueAtTime(freq, startAt);
+    osc2.frequency.setValueAtTime(freq * 2, startAt);
+
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(Math.min(2400, freq * 3.8), startAt);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(320, freq * 1.4), startAt + dur);
+
+    gain.gain.setValueAtTime(0.0001, startAt);
+    gain.gain.linearRampToValueAtTime(vol, startAt + 0.045);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+
+    osc1.connect(filter);
+    const overtoneGain = audioCtx.createGain();
+    overtoneGain.gain.value = 0.22;
+    osc2.connect(overtoneGain);
+    overtoneGain.connect(filter);
+
+    filter.connect(gain);
+    gain.connect(dry);
+    gain.connect(wet);
+
+    osc1.start(startAt);
+    osc2.start(startAt);
+    osc1.stop(startAt + dur + 0.08);
+    osc2.stop(startAt + dur + 0.08);
+  }
+
+  function playWarmPad(freq, startAt, dur, vol, wet) {
+    if (!audioCtx || !soundEnabled) return;
+    const osc = audioCtx.createOscillator();
+    const f = audioCtx.createBiquadFilter();
+    const g = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, startAt);
+    f.type = "lowpass";
+    f.frequency.value = 600;
+    g.gain.setValueAtTime(0.0001, startAt);
+    g.gain.linearRampToValueAtTime(vol, startAt + 1.4);
+    g.gain.linearRampToValueAtTime(vol * 0.7, startAt + dur - 1.2);
+    g.gain.exponentialRampToValueAtTime(0.0001, startAt + dur);
+    osc.connect(f);
+    f.connect(g);
+    g.connect(wet);
+    osc.start(startAt);
+    osc.stop(startAt + dur + 0.1);
+  }
+
+  let dryBus = null;
+  let wetBus = null;
+  let destStreamNode = null;
+
+  function ensureAudio() {
+    if (audioCtx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.72;
+    masterGain.connect(audioCtx.destination);
+    if (audioCtx.createMediaStreamDestination) {
+      destStreamNode = audioCtx.createMediaStreamDestination();
+      masterGain.connect(destStreamNode);
+    }
+    const reverb = createReverb(audioCtx);
+    dryBus = audioCtx.createGain();
+    dryBus.gain.value = 0.55;
+    wetBus = audioCtx.createGain();
+    wetBus.gain.value = 0.65;
+    dryBus.connect(masterGain);
+    wetBus.connect(reverb);
+    reverb.connect(masterGain);
+  }
+
+  function scheduleMusicBar() {
+    if (!soundEnabled || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const c = CHORDS[chordStep % CHORDS.length];
+    chordStep++;
+
+    // Lush slow ambient pad
+    playWarmPad(c.bass, now, 4.6, 0.085, wetBus);
+    playWarmPad(c.notes[0], now, 4.6, 0.048, wetBus);
+    playWarmPad(c.notes[2], now, 4.6, 0.036, wetBus);
+
+    // Delicate romantic felt-piano arpeggio
+    const pattern = [0, 2, 4, 3, 5, 4, 2, 1];
+    pattern.forEach((idx, i) => {
+      const freq = c.notes[idx % c.notes.length];
+      const t = now + i * 0.52;
+      const v = i === 0 || i === 4 ? 0.095 : 0.062;
+      playPianoNote(freq, t, 2.55, v, dryBus, wetBus);
+    });
+    // Occasional tender high sparkle note
+    if (chordStep % 2 === 0) {
+      playPianoNote(c.notes[5] * 2, now + 2.6, 2.8, 0.028, dryBus, wetBus);
+    }
+  }
+
+  function toggleSound(forceOn) {
+    ensureAudio();
+    if (!audioCtx) return;
+    const wantOn = typeof forceOn === "boolean" ? forceOn : !soundEnabled;
+    if (wantOn) {
+      audioCtx.resume().catch(() => {});
+      soundEnabled = true;
+      btnSound.textContent = "♫ music on";
+      if (musicTimer) clearInterval(musicTimer);
+      scheduleMusicBar();
+      musicTimer = setInterval(scheduleMusicBar, 4160);
+    } else {
+      soundEnabled = false;
+      btnSound.textContent = "♪ sound on";
+      if (musicTimer) {
+        clearInterval(musicTimer);
+        musicTimer = null;
+      }
+    }
+  }
+
+  // Toast feedback
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+  }
+
+  // Draw glowing wrapped golden poetic text with soft cinematic fade
+  function drawPoeticText(lines, yCenter, fontSize, alpha, glowStrength = 1.0, italic = true) {
+    if (alpha <= 0.004) return;
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `${italic ? "italic " : ""}500 ${fontSize}px ${SERIF_FONT}`;
+    ctx.globalAlpha = clamp(alpha, 0, 1);
+
+    const lineGap = fontSize * 1.42;
+    const startY = yCenter - ((lines.length - 1) * lineGap) / 2;
+
+    // Soft outer warm sepia bloom
+    ctx.shadowColor = `rgba(255, 198, 102, ${(0.72 * glowStrength).toFixed(2)})`;
+    ctx.shadowBlur = 32 * glowStrength;
+    ctx.fillStyle = "rgba(255, 224, 158, 0.96)";
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, CW * 0.5, startY + idx * lineGap);
+    });
+
+    // Crisp luminous cream-gold core pass
+    ctx.shadowColor = `rgba(255, 232, 180, ${(0.45 * glowStrength).toFixed(2)})`;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#fff1d2";
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, CW * 0.5, startY + idx * lineGap);
+    });
+
+    ctx.restore();
+  }
+
+  // Draw delicate decorative golden hairline divider
+  function drawDivider(y, width, alpha) {
+    if (alpha <= 0.005) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const grad = ctx.createLinearGradient(CW * 0.5 - width / 2, y, CW * 0.5 + width / 2, y);
+    grad.addColorStop(0, "rgba(255, 214, 134, 0)");
+    grad.addColorStop(0.5, "rgba(255, 224, 156, 0.78)");
+    grad.addColorStop(1, "rgba(255, 214, 134, 0)");
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(CW * 0.5 - width / 2, y);
+    ctx.lineTo(CW * 0.5 + width / 2, y);
+    ctx.stroke();
+
+    // tiny diamond glint in center
+    ctx.fillStyle = "#ffe8b6";
+    ctx.beginPath();
+    ctx.moveTo(CW * 0.5, y - 3.5);
+    ctx.lineTo(CW * 0.5 + 3.5, y);
+    ctx.lineTo(CW * 0.5, y + 3.5);
+    ctx.lineTo(CW * 0.5 - 3.5, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Syntax highlight helper for the fake coding lines on the side
+  function drawSyntaxLine(text, x, y, maxChars) {
+    const shown = text.slice(0, maxChars);
+    // Tokenize gently for warm golden / rose / ivory monospace aesthetic
+    const tokenRe = /('[^']*'|(?:const|type|camera|words|touch|send)|[(){},.=]|60|true|slowly|eyes|smile|herPhoto|herLink|inEveryLanguage|pullOut|turnInto|glow)/g;
+    let cursorX = x;
+    let lastIdx = 0;
+    let m;
+    while ((m = tokenRe.exec(shown)) !== null) {
+      if (m.index > lastIdx) {
+        const plain = shown.slice(lastIdx, m.index);
+        ctx.fillStyle = "rgba(232, 206, 162, 0.88)";
+        ctx.fillText(plain, cursorX, y);
+        cursorX += ctx.measureText(plain).width;
+      }
+      const tok = m[0];
+      if (tok.startsWith("'")) {
+        ctx.fillStyle = "rgba(255, 198, 166, 0.96)"; // romantic rose-peach string
+      } else if (tok === "const") {
+        ctx.fillStyle = "rgba(244, 178, 108, 0.95)"; // warm amber keyword
+      } else if (tok === "60" || tok === "true") {
+        ctx.fillStyle = "rgba(255, 224, 130, 0.98)"; // bright gold literal
+      } else if (tok === "eyes" || tok === "smile" || tok === "herPhoto" || tok === "herLink") {
+        ctx.fillStyle = "rgba(255, 236, 196, 0.98)"; // glowing ivory highlight
+      } else if (tok === "glow" || tok === "turnInto" || tok === "pullOut" || tok === "inEveryLanguage") {
+        ctx.fillStyle = "rgba(246, 206, 128, 0.96)";
+      } else if (/^[(){},.=]$/.test(tok)) {
+        ctx.fillStyle = "rgba(216, 178, 118, 0.68)";
+      } else {
+        ctx.fillStyle = "rgba(248, 228, 188, 0.92)";
+      }
+      ctx.fillText(tok, cursorX, y);
+      cursorX += ctx.measureText(tok).width;
+      lastIdx = m.index + tok.length;
+    }
+    if (lastIdx < shown.length) {
+      const rem = shown.slice(lastIdx);
+      ctx.fillStyle = "rgba(232, 206, 162, 0.88)";
+      ctx.fillText(rem, cursorX, y);
+      cursorX += ctx.measureText(rem).width;
+    }
+    return cursorX;
+  }
+
+  // Draw the sleek side coding panel in the empty upper-left sepia zone (never blocks her face!)
+  function drawCodePanel(t) {
+    const panelIn = smoothstep(4.4, 5.1, t);
+    if (panelIn <= 0.005) return;
+
+    ctx.save();
+    ctx.globalAlpha = panelIn;
+
+    const px = 38;
+    const py = 62;
+    const lineH = 34;
+    const pw = 496;
+    const ph = CODE_LINES.length * lineH + 52;
+
+    // Rich smoky sepia translucent backing so lines stay effortlessly readable
+    ctx.fillStyle = "rgba(8, 5, 3, 0.80)";
+    ctx.strokeStyle = "rgba(244, 204, 128, 0.24)";
+    ctx.lineWidth = 1.2;
+    roundRect(ctx, px, py, pw, ph, 15);
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle tiny header dots
+    const dotColors = ["rgba(244,174,116,0.72)", "rgba(244,210,132,0.72)", "rgba(220,180,120,0.48)"];
+    dotColors.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(px + 18 + i * 13, py + 17, 3.1, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.font = `500 18.5px ${MONO_FONT}`;
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+
+    CODE_LINES.forEach((line, idx) => {
+      const ly = py + 48 + idx * lineH;
+      if (t < line.start) return;
+      const p = clamp((t - line.start) / line.dur, 0, 1);
+      const chars = Math.floor(line.text.length * p);
+      const done = p >= 1;
+
+      // Line number
+      ctx.fillStyle = done ? "rgba(228, 184, 112, 0.56)" : "rgba(255, 224, 146, 0.88)";
+      ctx.fillText(line.num, px + 16, ly);
+
+      // Gentle highlight glow on currently typing line
+      if (!done) {
+        ctx.shadowColor = "rgba(255, 204, 114, 0.62)";
+        ctx.shadowBlur = 12;
+      } else {
+        ctx.shadowColor = "rgba(255, 204, 114, 0.22)";
+        ctx.shadowBlur = 4;
+      }
+
+      const endX = drawSyntaxLine(line.text, px + 50, ly, chars);
+
+      // Blinking golden caret on the active line (or last line once done)
+      const isLastDone = idx === CODE_LINES.length - 1 && done;
+      if (!done || isLastDone) {
+        const blink = Math.sin(t * 7.0) > -0.15;
+        if (blink) {
+          ctx.fillStyle = "rgba(255, 228, 160, 0.96)";
+          ctx.fillRect(endX + 4, ly - 9, 2.2, 18);
+        }
+      }
+      ctx.shadowBlur = 0;
+    });
+
+    ctx.restore();
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.arcTo(x + w, y, x + w, y + h, rr);
+    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x, y + h, x, y, rr);
+    c.arcTo(x, y, x + w, y, rr);
+    c.closePath();
+  }
+
+  // Delicate, expressive golden eye glow (preserves dark irises!) & tender rose-gold smile glow
+  function drawEyesAndSmileGlow(glowAmt, t) {
+    if (glowAmt <= 0.004) return;
+    const pulse = 0.88 + 0.12 * Math.sin(t * 2.0);
+    const a = glowAmt * pulse;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+
+    // Eye landmarks: keep dark expressive pupils untouched — use subtle outer amber halo + crisp catchlight sparkle!
+    const lx = CW * LANDMARKS.leftEye.x;
+    const ly = CH * LANDMARKS.leftEye.y;
+    const rx = CW * LANDMARKS.rightEye.x;
+    const ry = CH * LANDMARKS.rightEye.y;
+
+    [[lx, ly, 78, -8, -4], [rx, ry, 82, -7, -4]].forEach(([ex, ey, rad, cxOff, cyOff]) => {
+      // Soft outer halo ring (hollow center so irises stay deep, soulful, and natural!)
+      const eg = ctx.createRadialGradient(ex, ey, 14, ex, ey, rad);
+      eg.addColorStop(0, "rgba(255, 224, 152, 0)");
+      eg.addColorStop(0.24, `rgba(255, 212, 134, ${(0.14 * a).toFixed(3)})`);
+      eg.addColorStop(0.55, `rgba(232, 168, 86, ${(0.08 * a).toFixed(3)})`);
+      eg.addColorStop(1, "rgba(232, 168, 86, 0)");
+      ctx.fillStyle = eg;
+      ctx.beginPath();
+      ctx.arc(ex, ey, rad, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny crisp diamond starlight catchlight on the upper edge of the iris
+      const sx = ex + cxOff;
+      const sy = ey + cyOff;
+      const starA = a * (0.62 + 0.38 * Math.sin(t * 2.9 + ex * 0.03));
+      const cg = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, 14);
+      cg.addColorStop(0, `rgba(255, 252, 238, ${(starA * 0.92).toFixed(3)})`);
+      cg.addColorStop(0.32, `rgba(255, 226, 158, ${(starA * 0.35).toFixed(3)})`);
+      cg.addColorStop(1, "rgba(255, 214, 132, 0)");
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Razor-delicate pinpoint cross glint
+      ctx.strokeStyle = `rgba(255, 244, 212, ${(starA * 0.58).toFixed(3)})`;
+      ctx.lineWidth = 1.05;
+      const ray = 9.5 + 3.5 * Math.sin(t * 2.4 + ex);
+      ctx.beginPath();
+      ctx.moveTo(sx - ray, sy);
+      ctx.lineTo(sx + ray, sy);
+      ctx.moveTo(sx, sy - ray * 0.85);
+      ctx.lineTo(sx, sy + ray * 0.85);
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(255, 254, 244, ${(starA * 0.95).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Tender warm rose-gold smile glow kissing the curve of her lips
+    const sx = CW * LANDMARKS.smileCenter.x;
+    const sy = CH * LANDMARKS.smileCenter.y;
+    const sg = ctx.createRadialGradient(sx, sy, 6, sx, sy, 102);
+    sg.addColorStop(0, `rgba(255, 206, 168, ${(0.28 * a).toFixed(3)})`);
+    sg.addColorStop(0.38, `rgba(248, 168, 128, ${(0.16 * a).toFixed(3)})`);
+    sg.addColorStop(0.75, `rgba(220, 128, 88, ${(0.05 * a).toFixed(3)})`);
+    sg.addColorStop(1, "rgba(220, 128, 88, 0)");
+    ctx.fillStyle = sg;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(1.22, 0.52);
+    ctx.beginPath();
+    ctx.arc(0, 0, 92, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  // Soft sepia vignette + background dust motes
+  function drawBackdrop(t) {
+    // Rich dark soft sepia base gradient
+    const bg = ctx.createRadialGradient(CW * 0.51, CH * 0.42, 40, CW * 0.5, CH * 0.46, CH * 0.68);
+    bg.addColorStop(0, "#24180d");
+    bg.addColorStop(0.36, "#160e08");
+    bg.addColorStop(0.75, "#0b0704");
+    bg.addColorStop(1, "#050302");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, CW, CH);
+
+    // Extremely subtle breathing sepia light aura
+    const breath = 0.06 + 0.025 * Math.sin(t * 0.9);
+    const aura = ctx.createRadialGradient(CW * 0.52, CH * 0.41, 20, CW * 0.52, CH * 0.41, CW * 0.66);
+    aura.addColorStop(0, `rgba(218, 162, 86, ${breath.toFixed(3)})`);
+    aura.addColorStop(0.55, `rgba(150, 96, 44, ${(breath * 0.35).toFixed(3)})`);
+    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 0, CW, CH);
+  }
+
+  function drawDust(t, opacityMul) {
+    if (opacityMul <= 0.01) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    DUST.forEach((p) => {
+      const y = ((p.y + t * p.vy) % CH + CH) % CH;
+      const x = ((p.x + t * p.vx + Math.sin(t * 0.7 + p.phase) * 14) % CW + CW) % CW;
+      const tw = 0.55 + 0.45 * Math.sin(t * 1.9 + p.phase);
+      const a = p.alpha * tw * opacityMul;
+      const col = p.hue === "warmRose" ? `rgba(255, 200, 152, ${a.toFixed(3)})` : `rgba(255, 224, 148, ${a.toFixed(3)})`;
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(x, y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      if (p.r > 2.2) {
+        const halo = ctx.createRadialGradient(x, y, 0, x, y, p.r * 4.2);
+        halo.addColorStop(0, `rgba(255, 220, 140, ${(a * 0.32).toFixed(3)})`);
+        halo.addColorStop(1, "rgba(255, 220, 140, 0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(x, y, p.r * 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+    ctx.restore();
+  }
+
+  function drawVignetteAndGrain(t) {
+    // Soft cinematic vignette
+    const vg = ctx.createRadialGradient(CW * 0.5, CH * 0.46, CW * 0.32, CW * 0.5, CH * 0.5, CH * 0.64);
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(1, "rgba(4,2,1,0.62)");
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, CW, CH);
+
+    // Subtle animated film grain
+    ctx.save();
+    ctx.globalAlpha = 0.34;
+    const gx = Math.floor(Math.sin(t * 23) * 60);
+    const gy = Math.floor(Math.cos(t * 17) * 60);
+    const pat = ctx.createPattern(grainCanvas, "repeat");
+    ctx.translate(gx, gy);
+    ctx.fillStyle = pat;
+    ctx.fillRect(-gx, -gy, CW, CH);
+    ctx.restore();
+  }
+
+  // Main render loop (also supports deterministic time t for exact visual testing!)
+  let ready = false;
+  let startTimeMs = performance.now();
+  let forcedTime = null;
+  let lastT = 0;
+
+  function renderFrame(t) {
+    lastT = t;
+    progressLine.style.width = `${clamp(t / TOTAL_INTRO_HOLD, 0, 1) * 100}%`;
+
+    // 1. Soft dark sepia background
+    drawBackdrop(t);
+
+    // 2. Ambient floating golden dust
+    drawDust(t, 0.78);
+
+    // 3. ACT I: Opening quote (0.2s - 4.5s)
+    const q1In  = smoothstep(0.25, 1.45, t);
+    const q1Out = 1.0 - smoothstep(3.55, 4.65, t);
+    const q1A   = q1In * q1Out;
+    if (q1A > 0.004) {
+      const driftY = (1 - q1In) * 20 - (1 - q1Out) * 14;
+      drawDivider(CH * 0.425 + driftY, 160 * q1In, q1A * 0.7);
+      drawPoeticText(
+        ["before 2026 ends,", "he sent me this I love you"],
+        CH * 0.49 + driftY,
+        50,
+        q1A,
+        1.1,
+        true
+      );
+      drawDivider(CH * 0.555 + driftY, 160 * q1In, q1A * 0.7);
+    }
+
+    // 4. ACT II: Second quote (4.5s - 9.0s)
+    const q2In  = smoothstep(4.55, 5.55, t);
+    const q2Out = 1.0 - smoothstep(7.9, 9.1, t);
+    const q2A   = q2In * q2Out;
+
+    // 5. ACT III & IV: 60-language word typing -> slow zoom out -> portrait reveal!
+    // Typing fills the screen between t = 6.0 and t = 11.8
+    const typingProgress = smoothstep(5.9, 11.6, t);
+    // Camera zooms out smoothly from 3.15x (macro close-up on her smiling eyes & lips) -> 1.0x
+    const zoomRaw = smoothstep(10.0, 18.8, t);
+    const zoomT = easeInOutCubic(zoomRaw);
+    const camScale = lerp(3.15, 1.0, zoomT);
+
+    // Subtle slow final breathing float after zoom completes
+    const breatheScale = t > 18.8 ? 1.0 + 0.012 * Math.sin((t - 18.8) * 0.55) : 1.0;
+    const totalScale = camScale * breatheScale;
+
+    // Camera pivot glides smoothly from her smile/eyes into exact frame center
+    const pivotX = lerp(CW * LANDMARKS.faceCenter.x, CW * 0.5, zoomT);
+    const pivotY = lerp(CH * 0.435, CH * 0.5, zoomT);
+
+    // Cross-fade between raw bright typing words (early) -> portrait-masked pure-word mosaic (reveal!)
+    const morphToPortrait = smoothstep(11.3, 16.4, t);
+    const rawAlpha = typingProgress * (1.0 - morphToPortrait * 0.94);
+    const mosaicAlpha = smoothstep(10.4, 15.2, t);
+
+    if (typingProgress > 0.005 || mosaicAlpha > 0.005) {
+      ctx.save();
+      ctx.translate(CW * 0.5, CH * 0.5);
+      ctx.scale(totalScale, totalScale);
+      ctx.translate(-pivotX, -pivotY);
+
+      // Soft ambient typing-code backdrop (vignetted so zero harsh rectangular seam appears)
+      if (mosaicAlpha > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = 0.068 * mosaicAlpha;
+        ctx.drawImage(textRawCanvas, 0, 0);
+        ctx.restore();
+      }
+
+      // Raw golden words typing down like living code!
+      if (rawAlpha > 0.004) {
+        // Code-typing vertical scan reveal
+        const revealY = CH * easeOutQuart(typingProgress);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, CW, revealY);
+        ctx.clip();
+        ctx.globalAlpha = rawAlpha * 0.92;
+        ctx.drawImage(textRawCanvas, 0, 0);
+        ctx.restore();
+
+        // Warm leading typing cursor bar sweeping softly downward
+        if (typingProgress < 0.985 && q2A < 0.55) {
+          const glow = ctx.createLinearGradient(0, revealY - 46, 0, revealY + 12);
+          glow.addColorStop(0, "rgba(255, 214, 130, 0)");
+          glow.addColorStop(0.85, `rgba(255, 224, 152, ${(0.22 * rawAlpha).toFixed(3)})`);
+          glow.addColorStop(1, "rgba(255, 214, 130, 0)");
+          ctx.fillStyle = glow;
+          ctx.fillRect(0, revealY - 46, CW, 58);
+        }
+      }
+
+      // Dual-density pure-word portrait mosaic!
+      if (mosaicAlpha > 0.004) {
+        // Subtle soft golden glow halo behind her glowing face words
+        ctx.save();
+        ctx.globalAlpha = mosaicAlpha * 0.34;
+        ctx.filter = "blur(9px)";
+        ctx.drawImage(mosaicCanvas, 0, 0);
+        ctx.filter = "none";
+        ctx.restore();
+
+        // Main razor-sharp 100%-word portrait
+        ctx.save();
+        ctx.globalAlpha = mosaicAlpha;
+        ctx.drawImage(mosaicCanvas, 0, 0);
+        ctx.restore();
+
+        // Gentle second brightness polish inside the finale so eyes/smile/skin sing with golden clarity
+        const finalLift = smoothstep(16.0, 19.5, t);
+        if (finalLift > 0.01) {
+          ctx.save();
+          ctx.globalCompositeOperation = "screen";
+          ctx.globalAlpha = 0.16 * finalLift;
+          ctx.drawImage(mosaicCanvas, 0, 0);
+          ctx.restore();
+        }
+
+        // Delicate twinkling shimmer drifting across random tiny words in the portrait
+        if (t > 14.5) {
+          const shimBase = smoothstep(14.5, 19.0, t) * 0.22;
+          ctx.save();
+          ctx.globalCompositeOperation = "screen";
+          SHIMMERS.forEach((s) => {
+            const p = Math.max(0, Math.sin(t * s.speed + s.phase));
+            if (p < 0.55) return;
+            const sg = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.w * 0.65);
+            sg.addColorStop(0, `rgba(255, 232, 174, ${(shimBase * (p - 0.55) * 2.2).toFixed(3)})`);
+            sg.addColorStop(1, "rgba(255, 232, 174, 0)");
+            ctx.fillStyle = sg;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.w * 0.65, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.restore();
+        }
+      }
+
+      // Soft golden eye & smile glow inside the same camera transform so it locks to her exact landmarks!
+      const glowAmt = smoothstep(19.0, 22.0, t);
+      drawEyesAndSmileGlow(glowAmt, t);
+
+      ctx.restore();
+    }
+
+    // Second quote layered softly over the early typing reveal with dark smoky halo for crisp readability
+    if (q2A > 0.004) {
+      ctx.save();
+      const backdropA = q2A * 0.78;
+      const gq = ctx.createRadialGradient(CW * 0.5, CH * 0.49, 40, CW * 0.5, CH * 0.49, CW * 0.62);
+      gq.addColorStop(0, `rgba(9, 6, 3, ${backdropA.toFixed(3)})`);
+      gq.addColorStop(0.68, `rgba(9, 6, 3, ${(backdropA * 0.55).toFixed(3)})`);
+      gq.addColorStop(1, "rgba(9, 6, 3, 0)");
+      ctx.fillStyle = gq;
+      ctx.fillRect(0, CH * 0.24, CW, CH * 0.50);
+      ctx.restore();
+
+      const driftY = (1 - q2In) * 18 - (1 - q2Out) * 14;
+      drawPoeticText(
+        ["he wrote 'I love you' in 60 languages", "and it turned into me"],
+        CH * 0.49 + driftY,
+        46,
+        q2A,
+        1.2,
+        true
+      );
+    }
+
+    // 6. Side fake coding lines typing one by one in the quiet upper-left margin
+    drawCodePanel(t);
+
+    // 7. ACT V: Finale poetic text at bottom (19.6s+)
+    const q3In = smoothstep(19.6, 21.8, t);
+    if (q3In > 0.004) {
+      const driftY = (1 - q3In) * 26;
+      // Soft smoky sepia floor gradient for maximum legibility
+      const fg = ctx.createLinearGradient(0, CH * 0.72, 0, CH);
+      fg.addColorStop(0, "rgba(8, 5, 3, 0)");
+      fg.addColorStop(0.55, `rgba(8, 5, 3, ${(0.68 * q3In).toFixed(3)})`);
+      fg.addColorStop(1, `rgba(6, 4, 2, ${(0.88 * q3In).toFixed(3)})`);
+      ctx.fillStyle = fg;
+      ctx.fillRect(0, CH * 0.72, CW, CH * 0.28);
+
+      drawDivider(CH * 0.798 + driftY, 210 * q3In, q3In * 0.75);
+      drawPoeticText(
+        ["one love, every language...", "until it became you"],
+        CH * 0.858 + driftY,
+        52,
+        q3In,
+        1.25,
+        true
+      );
+    }
+
+    // Tiny subtle language shimmer counter in the top-right during typing only (sits cleanly below controls)
+    const countAlpha = smoothstep(6.0, 6.8, t) * (1 - smoothstep(19.2, 20.6, t));
+    if (countAlpha > 0.01) {
+      const idx = Math.min(59, Math.floor(clamp((t - 6.0) / 11.5, 0, 1) * 60));
+      const item = LANG_PAIRS[idx];
+      const label = `${String(idx + 1).padStart(2, "0")} / 60 · ${item.lang.toLowerCase()}`;
+      ctx.save();
+      ctx.globalAlpha = countAlpha * 0.90;
+      ctx.font = `500 17px ${MONO_FONT}`;
+      const lw = ctx.measureText(label).width;
+      const rx = CW - 38;
+      const ry = 142;
+      ctx.fillStyle = "rgba(8, 5, 3, 0.72)";
+      ctx.strokeStyle = "rgba(244, 204, 128, 0.22)";
+      ctx.lineWidth = 1;
+      roundRect(ctx, rx - lw - 24, ry - 16, lw + 24, 34, 17);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(255, 228, 168, 0.92)";
+      ctx.fillText(label, rx - 12, ry + 1);
+      ctx.restore();
+    }
+
+    // Soft vignette + dreamy film grain
+    drawVignetteAndGrain(t);
+  }
+
+  function loop(now) {
+    if (ready) {
+      const t = forcedTime !== null ? forcedTime : (now - startTimeMs) / 1000;
+      renderFrame(t);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function replay() {
+    forcedTime = null;
+    startTimeMs = performance.now();
+    chordStep = 0;
+    if (soundEnabled) {
+      if (musicTimer) clearInterval(musicTimer);
+      scheduleMusicBar();
+      musicTimer = setInterval(scheduleMusicBar, 4160);
+    }
+  }
+
+  // Optional one-click vertical WebM/MP4 video recording right in the browser!
+  let mediaRecorder = null;
+  let recChunks = [];
+  function recordVideo() {
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      mediaRecorder.stop();
+      return;
+    }
+    if (!canvas.captureStream || typeof MediaRecorder === "undefined") {
+      showToast("Use screen recording on this browser");
+      return;
+    }
+    try {
+      const videoStream = canvas.captureStream(30);
+      const tracks = [...videoStream.getVideoTracks()];
+      if (soundEnabled && destStreamNode) {
+        tracks.push(...destStreamNode.stream.getAudioTracks());
+      }
+      const combined = new MediaStream(tracks);
+      const mimeTypes = [
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm;codecs=vp9",
+        "video/webm",
+      ];
+      const mimeType = mimeTypes.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+      mediaRecorder = new MediaRecorder(combined, mimeType ? { mimeType, videoBitsPerSecond: 6000000 } : undefined);
+      recChunks = [];
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recChunks.push(e.data);
+      };
+      mediaRecorder.onstop = () => {
+        document.body.classList.remove("is-recording");
+        btnSave.classList.remove("recording");
+        btnSave.innerHTML = "↓ video";
+        const blob = new Blob(recChunks, { type: mimeType || "video/webm" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "one-love-60-languages-9x16.webm";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        showToast("Saved 9:16 video!");
+      };
+      document.body.classList.add("is-recording");
+      btnSave.classList.add("recording");
+      btnSave.innerHTML = '<span class="dot-rec"></span> rec';
+      replay();
+      mediaRecorder.start();
+      // Auto-stop right after the finale settles so the file is clean & complete
+      setTimeout(() => {
+        if (mediaRecorder && mediaRecorder.state === "recording") {
+          mediaRecorder.stop();
+        }
+      }, 27500);
+    } catch (err) {
+      document.body.classList.remove("is-recording");
+      showToast("Recording unavailable — try screen record");
+    }
+  }
+
+  // Controls & quiet auto-fade
+  let quietTimer = null;
+  function bumpControls() {
+    controls.classList.remove("quiet");
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(() => controls.classList.add("quiet"), 3800);
+  }
+  bumpControls();
+  window.addEventListener("pointermove", bumpControls);
+  window.addEventListener("touchstart", bumpControls, { passive: true });
+
+  btnSound.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleSound();
+  });
+  btnReplay.addEventListener("click", (e) => {
+    e.stopPropagation();
+    replay();
+  });
+  btnSave.addEventListener("click", (e) => {
+    e.stopPropagation();
+    recordVideo();
+  });
+  canvas.addEventListener("click", () => {
+    if (!soundEnabled) toggleSound(true);
+    bumpControls();
+  });
+
+  // Expose tiny debug hook for frame-accurate inspection (?t=24)
+  const params = new URLSearchParams(window.location.search);
+  if (params.has("t")) {
+    const val = parseFloat(params.get("t"));
+    if (!Number.isNaN(val)) forcedTime = val;
+  }
+  window.__setTime = (t) => { forcedTime = t; if (ready) renderFrame(t); };
+  window.__playLive = () => { forcedTime = null; startTimeMs = performance.now(); };
+
+  // Load portrait map -> wait briefly for webfonts if online -> bake dual-density typography layers!
+  const img = new Image();
+  img.onload = () => {
+    const init = () => {
+      buildTypographyLayers(img);
+      ready = true;
+      if (forcedTime !== null) {
+        renderFrame(forcedTime);
+      } else {
+        startTimeMs = performance.now();
+      }
+      requestAnimationFrame(loop);
+    };
+    if (document.fonts && document.fonts.ready) {
+      Promise.race([
+        document.fonts.ready,
+        new Promise((res) => setTimeout(res, 1800)),
+      ]).then(init);
+    } else {
+      init();
+    }
+  };
+  img.src = PORTRAIT_DATA_URI;
+})();
+</script>
+</body>
+</html>
